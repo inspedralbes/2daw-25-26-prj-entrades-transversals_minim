@@ -1,0 +1,19 @@
+#!/bin/sh
+# sense set -e: init.sql pot fallar si la BD ja existe (recreació contenidor amb volum)
+
+echo "Waiting for database..."
+until nc -z db 5432; do
+  sleep 1
+done
+echo "Database is up!"
+
+echo "Running SQL scripts..."
+if PGPASSWORD=secret psql -v ON_ERROR_STOP=1 --username=laravel --dbname=laravel -h db -f /docker-entrypoint-initdb.d/init.sql; then
+  echo "init.sql aplicat."
+else
+  echo "AVIS: init.sql ha fallat o ja estava aplicat; es continua amb php-fpm."
+fi
+
+PGPASSWORD=secret psql --username=laravel --dbname=laravel -h db -f /docker-entrypoint-initdb.d/insert.sql || echo "AVIS: insert.sql no aplicat (normal si ja hi ha dades)."
+
+exec php-fpm
